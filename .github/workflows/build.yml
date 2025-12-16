@@ -1,0 +1,48 @@
+name: Build Android App
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout Code
+      uses: actions/checkout@v3
+
+    - name: Set up Python (to extract files)
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.x'
+
+    - name: Generate App Folders
+      run: python3 extract_app.py
+
+    - name: Fix Version Bugs Automatically
+      run: |
+        sed -i 's/kotlin = "1.9.20"/kotlin = "2.0.0"/' RTITracker/gradle/libs.versions.toml
+        sed -i 's/ksp = "1.9.20-1.0.14"/ksp = "2.0.0-1.0.21"/' RTITracker/gradle/libs.versions.toml
+        sed -i '/kotlinCompilerExtensionVersion/d' RTITracker/app/build.gradle.kts
+        mkdir -p RTITracker/app/src/main/java/com/rtitracker/ui/
+        cp MainActivity.kt RTITracker/app/src/main/java/com/rtitracker/ui/MainActivity.kt
+
+    - name: Set up Java
+      uses: actions/setup-java@v3
+      with:
+        java-version: '17'
+        distribution: 'temurin'
+
+    - name: Build APK
+      working-directory: ./RTITracker
+      run: |
+        chmod +x gradlew
+        ./gradlew assembleDebug
+
+    - name: Upload APK
+      uses: actions/upload-artifact@v4
+      with:
+        name: RTI-Tracker-App
+        path: RTITracker/app/build/outputs/apk/debug/app-debug.apk
